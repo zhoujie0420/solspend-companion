@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>SolSpend Companion — Solana Consumer Checkout &amp; Bill Split</title>
+    <meta
+      name="description"
+      content="Real-world Solana consumer checkout, group bill splitting, and wallet purchasing power powered by CoinGecko live market data and Solana Pay."
+    />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="topbar">
+        <div class="brand">
+          <div class="brand-mark" aria-hidden="true">
+            <span>S</span>
+          </div>
+          <div>
+            <h1>SolSpend Companion</h1>
+            <p class="subtitle">Real-World Solana Spending &amp; Bill Split Powered by CoinGecko</p>
+          </div>
+        </div>
+
+        <div class="status-cluster">
+          <div class="status-pill" id="cg-status-pill" title="CoinGecko /simple/price feed">
+            <span class="dot dot-live" id="cg-status-dot"></span>
+            <span id="cg-status-text">Loading CoinGecko…</span>
+          </div>
+          <div class="status-pill" id="rpc-status-pill" title="Solana Mainnet-Beta JSON-RPC">
+            <span class="dot dot-solana"></span>
+            <span id="rpc-status-text">Solana RPC…</span>
+          </div>
+          <button type="button" class="btn btn-ghost btn-sm" id="refresh-feeds-btn">
+            ↻ Refresh
+          </button>
+        </div>
+      </header>
+
+      <section class="ticker-strip" aria-label="Live CoinGecko Solana Ecosystem Rates" id="ticker-strip">
+        <!-- Populated dynamically by app.js -->
+      </section>
+
+      <nav class="mode-tabs" role="tablist" aria-label="SolSpend Modes">
+        <button
+          type="button"
+          class="mode-tab active"
+          role="tab"
+          aria-selected="true"
+          data-mode="pay"
+          id="tab-pay"
+        >
+          <span class="tab-icon">⚡</span>
+          <span>Instant Pay</span>
+        </button>
+        <button
+          type="button"
+          class="mode-tab"
+          role="tab"
+          aria-selected="false"
+          data-mode="split"
+          id="tab-split"
+        >
+          <span class="tab-icon">🍜</span>
+          <span>Bill Split</span>
+        </button>
+        <button
+          type="button"
+          class="mode-tab"
+          role="tab"
+          aria-selected="false"
+          data-mode="wallet"
+          id="tab-wallet"
+        >
+          <span class="tab-icon">👛</span>
+          <span>Wallet Power</span>
+        </button>
+      </nav>
+
+      <main class="main-content">
+        <!-- PAY VIEW -->
+        <section id="view-pay" class="view active" aria-labelledby="tab-pay">
+          <div class="grid-2col">
+            <div class="card">
+              <div class="card-header">
+                <h2>Consumer Checkout</h2>
+                <span class="badge badge-purple">Solana Pay Spec</span>
+              </div>
+
+              <div class="preset-row" aria-label="Quick spend presets">
+                <button type="button" class="chip" data-pay-preset="coffee">☕ $6.50 Coffee</button>
+                <button type="button" class="chip" data-pay-preset="lunch">🥗 $24.00 Lunch</button>
+                <button type="button" class="chip" data-pay-preset="ramen">🍜 ¥3,800 Ramen</button>
+                <button type="button" class="chip" data-pay-preset="dinner">🍷 €85.00 Dinner</button>
+              </div>
+
+              <div class="form-row two-up">
+                <label class="field">
+                  <span>Bill Amount</span>
+                  <input
+                    type="number"
+                    id="pay-amount"
+                    min="0"
+                    step="any"
+                    value="18.50"
+                    inputmode="decimal"
+                  />
+                </label>
+                <label class="field">
+                  <span>Fiat Currency</span>
+                  <select id="pay-fiat"></select>
+                </label>
+              </div>
+
+              <div class="field">
+                <span>Pay With Token</span>
+                <div class="token-grid" id="pay-token-grid"></div>
+              </div>
+
+              <div class="form-row two-up">
+                <label class="field">
+                  <span>Merchant Label</span>
+                  <input type="text" id="pay-label" value="Blue Bottle Coffee" maxlength="64" />
+                </label>
+                <label class="field">
+                  <span>Order Memo</span>
+                  <input type="text" id="pay-memo" value="solspend-order-104" maxlength="48" />
+                </label>
+              </div>
+
+              <label class="field">
+                <span>Item / Receipt Note</span>
+                <input type="text" id="pay-message" value="Iced Oat Latte &amp; Croissant" maxlength="96" />
+              </label>
+
+              <label class="field">
+                <span>Recipient Solana Address</span>
+                <input
+                  type="text"
+                  id="pay-recipient"
+                  class="mono-input"
+                  value="7xKXtg2CW87d97TXJSDpbD5jBkheTqA83TZRuJosgAsU"
+                />
+                <small class="field-hint" id="pay-address-hint">Valid Solana base58 address</small>
+              </label>
+            </div>
+
+            <div class="card checkout-card">
+              <div class="card-header">
+                <h2>Scan &amp; Settle</h2>
+                <span class="badge" id="pay-change-badge">+4.18% (24h)</span>
+              </div>
+
+              <div class="quote-hero">
+                <div class="quote-token-amount" id="pay-token-output">0.099784 SOL</div>
+                <div class="quote-subline">
+                  <span id="pay-fiat-output">$18.50 USD</span>
+                  <span>•</span>
+                  <span id="pay-usd-output">≈ $18.50 USD</span>
+                </div>
+                <div class="quote-meta">
+                  <span>Base units: <strong id="pay-base-units" class="mono">99784250</strong></span>
+                  <span>Rate: <strong id="pay-unit-rate">$185.40 / SOL</strong></span>
+                </div>
+              </div>
+
+              <div class="qr-box">
+                <div class="qr-frame" id="pay-qr-container"></div>
+                <p class="qr-caption">Offline-generated SVG QR • Compatible with Phantom, Solflare &amp; Backpack</p>
+              </div>
+
+              <div class="uri-box">
+                <div class="uri-label">Solana Pay URI</div>
+                <code class="uri-code" id="pay-uri-output"></code>
+              </div>
+
+              <div class="action-row">
+                <button type="button" class="btn btn-primary" id="pay-copy-uri">Copy Solana Pay URI</button>
+                <a class="btn btn-mint" id="pay-open-wallet" href="#">Open in Wallet ↗</a>
+                <button type="button" class="btn btn-ghost" id="pay-export-receipt">Export Receipt</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- SPLIT VIEW -->
+        <section id="view-split" class="view" aria-labelledby="tab-split">
+          <div class="grid-2col split-layout">
+            <div class="card">
+              <div class="card-header">
+                <h2>Group Bill Split</h2>
+                <span class="badge badge-mint">Zero-Math Even Split</span>
+              </div>
+
+              <div class="preset-row">
+                <button type="button" class="chip" data-split-preset="ramen">🍜 Tokyo Ramen Night</button>
+                <button type="button" class="chip" data-split-preset="brunch">🥂 NYC Brunch Club</button>
+                <button type="button" class="chip" data-split-preset="satay">🍢 Singapore Satay</button>
+              </div>
+
+              <div class="form-row two-up">
+                <label class="field">
+                  <span>Subtotal Bill</span>
+                  <input type="number" id="split-total" min="0.01" step="any" value="13200" inputmode="decimal" />
+                </label>
+                <label class="field">
+                  <span>Currency</span>
+                  <select id="split-fiat"></select>
+                </label>
+              </div>
+
+              <div class="form-row two-up">
+                <div class="field">
+                  <span>Tip Percentage (<strong id="split-tip-label">10%</strong>)</span>
+                  <div class="tip-pills" id="split-tip-pills">
+                    <button type="button" class="chip" data-tip="0">0%</button>
+                    <button type="button" class="chip active" data-tip="10">10%</button>
+                    <button type="button" class="chip" data-tip="15">15%</button>
+                    <button type="button" class="chip" data-tip="18">18%</button>
+                    <button type="button" class="chip" data-tip="20">20%</button>
+                  </div>
+                </div>
+                <div class="field">
+                  <span>Friends Splitting (2–8)</span>
+                  <div class="stepper">
+                    <button type="button" class="stepper-btn" id="split-people-minus" aria-label="Decrease people">−</button>
+                    <span class="stepper-value" id="split-people-value">4</span>
+                    <button type="button" class="stepper-btn" id="split-people-plus" aria-label="Increase people">+</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="field">
+                <span>Settle In Token</span>
+                <div class="token-grid" id="split-token-grid"></div>
+              </div>
+
+              <div class="form-row two-up">
+                <label class="field">
+                  <span>Occasion / Merchant</span>
+                  <input type="text" id="split-label" value="Tokyo Ramen Night" maxlength="64" />
+                </label>
+                <label class="field">
+                  <span>Collector Solana Address</span>
+                  <input
+                    type="text"
+                    id="split-recipient"
+                    class="mono-input"
+                    value="7xKXtg2CW87d97TXJSDpbD5jBkheTqA83TZRuJosgAsU"
+                  />
+                </label>
+              </div>
+
+              <div class="split-summary-banner" id="split-summary-banner"></div>
+
+              <div class="action-row">
+                <button type="button" class="btn btn-primary" id="split-export-btn">Export Split Summary</button>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <h2>Per-Friend Pay Links</h2>
+                <span class="badge" id="split-paid-counter">0 / 4 Paid</span>
+              </div>
+
+              <div class="split-qr-preview" id="split-qr-preview">
+                <div class="qr-frame qr-frame-sm" id="split-active-qr"></div>
+                <div class="split-qr-meta">
+                  <div class="split-qr-title" id="split-qr-title">Friend 1 Share</div>
+                  <div class="split-qr-amount" id="split-qr-amount"></div>
+                  <code class="uri-code uri-code-sm" id="split-qr-uri"></code>
+                </div>
+              </div>
+
+              <div class="friend-cards" id="split-friend-cards"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- WALLET VIEW -->
+        <section id="view-wallet" class="view" aria-labelledby="tab-wallet">
+          <div class="grid-2col">
+            <div class="card">
+              <div class="card-header">
+                <h2>Solana Wallet Inspector</h2>
+                <span class="badge badge-purple" id="wallet-source-badge">Mainnet RPC</span>
+              </div>
+
+              <div class="wallet-connect-bar">
+                <button type="button" class="btn btn-primary" id="connect-phantom-btn">
+                  👻 Connect Phantom Wallet
+                </button>
+                <div class="preset-row">
+                  <button type="button" class="chip" data-wallet-demo="consumer">Demo: Everyday (12.5 SOL)</button>
+                  <button type="button" class="chip" data-wallet-demo="traveler">Demo: Traveler (3.4 SOL)</button>
+                  <button type="button" class="chip" data-wallet-demo="patron">Demo: Cafe Patron (48.2 SOL)</button>
+                </div>
+              </div>
+
+              <div class="form-row wallet-lookup-row">
+                <label class="field">
+                  <span>Inspect Any Solana Public Key</span>
+                  <input
+                    type="text"
+                    id="wallet-address-input"
+                    class="mono-input"
+                    value="7xKXtg2CW87d97TXJSDpbD5jBkheTqA83TZRuJosgAsU"
+                  />
+                </label>
+                <label class="field">
+                  <span>Display Fiat</span>
+                  <select id="wallet-fiat"></select>
+                </label>
+              </div>
+
+              <div class="action-row">
+                <button type="button" class="btn btn-mint" id="wallet-fetch-btn">Fetch On-Chain Balance</button>
+                <button type="button" class="btn btn-ghost" id="wallet-export-btn">Export Snapshot</button>
+              </div>
+
+              <div class="wallet-stats-grid" id="wallet-stats-grid"></div>
+
+              <div class="network-card" id="wallet-network-card"></div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <h2>Real-World Purchasing Power</h2>
+                <span class="badge badge-mint">Powered by CoinGecko</span>
+              </div>
+
+              <p class="muted-intro">
+                Translate your on-chain Solana balance into everyday real-world goods using live CoinGecko fiat rates.
+              </p>
+
+              <div class="power-grid" id="wallet-power-grid"></div>
+
+              <div class="card-subhead">
+                <h3>Token Holdings Breakdown</h3>
+              </div>
+              <div class="holdings-list" id="wallet-holdings-list"></div>
+
+              <div class="card-subhead">
+                <h3>Recent Spending Log</h3>
+              </div>
+              <div class="receipts-list" id="wallet-receipts-list"></div>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <!-- Receipt Modal / Toast -->
+      <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+      <dialog class="receipt-dialog" id="receipt-dialog">
+        <div class="dialog-head">
+          <h3>Exportable Receipt Summary</h3>
+          <button type="button" class="btn btn-ghost btn-sm" id="close-dialog-btn">✕</button>
+        </div>
+        <pre class="dialog-pre" id="dialog-text-output"></pre>
+        <details class="dialog-json-wrap">
+          <summary>Structured JSON Payload</summary>
+          <pre class="dialog-pre" id="dialog-json-output"></pre>
+        </details>
+        <div class="action-row">
+          <button type="button" class="btn btn-primary" id="dialog-copy-text">Copy Text</button>
+          <button type="button" class="btn btn-ghost" id="dialog-copy-json">Copy JSON</button>
+        </div>
+      </dialog>
+
+      <footer class="footer">
+        <span>SolSpend Companion • Pure Client-Side Static App (Zero API Keys)</span>
+        <span>Market Data: CoinGecko Public API • Settlement: Solana Pay &amp; Mainnet JSON-RPC</span>
+      </footer>
+    </div>
+
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>
